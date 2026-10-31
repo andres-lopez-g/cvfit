@@ -1,0 +1,5 @@
+bucket         = "REEMPLAZAR-tfstate-ACCOUNT_ID"
+key            = "cvfit/dev/terraform.tfstate"
+region         = "us-east-1"
+dynamodb_table = "cvfit-tfstate-locks"
+encrypt        = true

@@ -1,0 +1,8 @@
+# Backend parcial: los valores reales llegan con
+#   terraform init -backend-config=backend.hcl
+#
+# Este archivo es opcional: sin el, Terraform usa estado local (sirve para
+# probar). Para el estado remoto, correr primero infra/bootstrap.
+terraform {
+  backend "s3" {}
+}

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CVFit — adaptá tu CV a la oferta</title>
+    <meta
+      name="description"
+      content="Pegá tu CV y la oferta: te devuelve el CV adaptado, el match y un consejo para la entrevista."
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">CV</span>
+        <div>
+          <h1>CVFit</h1>
+          <p class="sub">Tu CV, en el idioma de esa oferta</p>
+        </div>
+      </div>
+      <div class="cost" id="cost">costo de esta consulta: —</div>
+    </header>
+
+    <main>
+      <section class="grid" aria-label="Entradas">
+        <div class="card">
+          <span class="card-title">Tu CV</span>
+          <textarea
+            id="cv"
+            maxlength="10000"
+            spellcheck="false"
+            placeholder="Pegá tu CV en texto plano.&#10;&#10;Ejemplo:&#10;Juan Pérez — Desarrollador Backend&#10;3 años en Node.js y AWS..."
+          ></textarea>
+          <div class="file-row">
+            <label class="file-btn">
+              <input id="cvFile" type="file" accept="application/pdf" hidden />
+              Subir PDF
+            </label>
+            <span id="fileInfo" class="file-info" hidden>
+              <span id="fileName"></span>
+              <button id="fileRemove" class="file-remove" type="button" aria-label="Quitar PDF">×</button>
+            </span>
+            <span class="counter"><b id="cvCount">0</b> / 10.000</span>
+          </div>
+        </div>
+
+        <label class="card">
+          <span class="card-title">La oferta</span>
+          <textarea
+            id="job"
+            maxlength="6000"
+            spellcheck="false"
+            placeholder="Pegá la descripción del puesto.&#10;&#10;Ejemplo:&#10;Buscamos Backend Developer con experiencia en Node.js, AWS, Terraform y Kubernetes..."
+          ></textarea>
+          <span class="counter"><b id="jobCount">0</b> / 6.000</span>
+        </label>
+      </section>
+
+      <div class="actions">
+        <button id="run" class="primary" type="button">Adaptar mi CV</button>
+        <span class="hint">Una consulta cuesta ~$0,004 · no guardamos tu CV</span>
+      </div>
+
+      <p id="error" class="error" role="alert" hidden></p>
+
+      <section id="result" class="result" hidden aria-live="polite">
+        <div class="score-card">
+          <div class="score-row">
+            <span class="card-title">Match con la oferta</span>
+            <span class="score"><b id="scoreValue">0</b><span class="muted">/100</span></span>
+          </div>
+          <div class="bar"><div id="scoreBar"></div></div>
+          <div class="chips" id="missing"></div>
+        </div>
+
+        <div class="tabs">
+          <button class="tab active" type="button" data-tab="cv">CV adaptado</button>
+          <button class="tab" type="button" data-tab="changes">Cambios</button>
+          <span class="spacer"></span>
+          <button id="copy" class="ghost" type="button">Copiar</button>
+          <button id="download" class="ghost" type="button">.txt</button>
+        </div>
+
+        <pre id="cvOut" class="panel"></pre>
+        <ul id="changesOut" class="panel list" hidden></ul>
+
+        <div class="tip">
+          <div class="tip-head">
+            <span>Para la entrevista</span>
+            <span class="muted" id="tipCount">0/200</span>
+          </div>
+          <p id="tip"></p>
+        </div>
+      </section>
+
+      <section class="stats" aria-label="Costos reales del sistema">
+        <div class="stats-head">
+          <span class="card-title">Costo real del sistema</span>
+          <button id="refreshStats" class="ghost small" type="button">Actualizar</button>
+        </div>
+        <div class="stats-grid">
+          <div class="stat">
+            <span class="stat-label">Consultas</span>
+            <b id="statRequests">—</b>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Costo total</span>
+            <b id="statTotal">—</b>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Promedio por consulta</span>
+            <b id="statAvg">—</b>
+          </div>
+          <div class="stat highlight">
+            <span class="stat-label">Proyección mensual</span>
+            <b id="statProjected">—</b>
+            <span class="stat-sub" id="statProjectedSub"></span>
+          </div>
+        </div>
+        <p class="stats-note" id="statsNote">
+          Costos reales de Bedrock leídos de CloudWatch (últimos 30 días).
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <span>S3 · API Gateway · Lambda · Amazon Bedrock · Terraform</span>
+    </footer>
+
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
