@@ -11,6 +11,20 @@ Pegás tu CV y la oferta de trabajo, y la app te devuelve:
 Regla de oro: **no inventa experiencia**. Solo reordena y reformula hechos que ya
 están en el CV; lo que falta va a `missing_keywords`.
 
+## Interfaz
+
+- **Tema claro, oscuro o del sistema**, guardado en `localStorage` y aplicado antes
+  del primer paint para que no haya destello.
+- **CV por texto o PDF**: se puede pegar, subir o **arrastrar** el archivo sobre la caja.
+- **Borrador opt-in**: el interruptor "Recordar en este dispositivo" guarda CV y
+  oferta en el navegador. Apagado (por defecto) no se escribe nada en disco.
+- **Resultado legible**: anillo de match con nivel, faltantes copiables con un clic,
+  pestañas CV / Cambios, descarga en `.md` y `.txt`.
+- **Accesibilidad**: foco visible, `aria-live` en el estado y el resultado, pestañas
+  navegables con flechas, respeto por `prefers-reduced-motion` y contraste AA
+  (Lighthouse 100 en accesibilidad, buenas prácticas y SEO).
+- Atajos: `Ctrl/Cmd + Enter` ejecuta. En móvil los controles pasan a ancho completo.
+
 ## Arquitectura
 
 ```

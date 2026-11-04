@@ -1,42 +1,96 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="light" data-theme-mode="auto">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>CVFit — adaptá tu CV a la oferta</title>
     <meta
       name="description"
       content="Pegá tu CV y la oferta: te devuelve el CV adaptado, el match y un consejo para la entrevista."
     />
+    <meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#191817" media="(prefers-color-scheme: dark)" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f1e1c'/%3E%3Ctext x='16' y='21' font-family='Georgia,serif' font-size='13' fill='%23faf9f6' text-anchor='middle'%3ECV%3C/text%3E%3C/svg%3E"
+    />
     <link rel="stylesheet" href="styles.css" />
+    <script>
+      // Tema antes del primer paint: evita el destello claro al cargar en oscuro.
+      (function () {
+        try {
+          var mode = localStorage.getItem("cvfit:theme") || "auto";
+          if (mode !== "light" && mode !== "dark" && mode !== "auto") mode = "auto";
+          var dark =
+            mode === "dark" ||
+            (mode === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          var root = document.documentElement;
+          root.dataset.theme = dark ? "dark" : "light";
+          root.dataset.themeMode = mode;
+        } catch (e) {
+          /* modo privado sin localStorage: se queda con el tema claro */
+        }
+      })();
+    </script>
   </head>
   <body>
+    <a class="skip-link" href="#main">Saltar al contenido</a>
+
     <header class="top">
       <div class="brand">
-        <span class="logo" aria-hidden="true">CV</span>
-        <div>
-          <h1>CVFit</h1>
-          <p class="sub">Tu CV, en el idioma de esa oferta</p>
-        </div>
+        <span class="mark" aria-hidden="true">CV</span>
+        <h1>CVFit</h1>
       </div>
-      <div class="cost" id="cost">costo de esta consulta: —</div>
+
+      <div class="theme" role="group" aria-label="Tema de la interfaz">
+        <button class="theme-btn" type="button" data-theme-mode="light" aria-label="Tema claro">Claro</button>
+        <button class="theme-btn" type="button" data-theme-mode="auto" aria-label="Seguir el tema del sistema">Sistema</button>
+        <button class="theme-btn" type="button" data-theme-mode="dark" aria-label="Tema oscuro">Oscuro</button>
+      </div>
     </header>
 
-    <main>
+    <main id="main">
+      <section class="intro">
+        <h2>Tu CV, reescrito para esa oferta.</h2>
+        <p class="lede">
+          Reordena y reformula lo que ya hiciste con el vocabulario del puesto. No agrega
+          experiencia, no inventa títulos y te dice qué falta.
+        </p>
+        <p class="fineprint">
+          No se guarda tu CV en el servidor.
+          <span class="sep" aria-hidden="true">·</span>
+          ~$0,004 por consulta.
+          <span class="sep" aria-hidden="true">·</span>
+          <span id="cost">costo: —</span>
+        </p>
+      </section>
+
       <section class="grid" aria-label="Entradas">
-        <div class="card">
-          <span class="card-title">Tu CV</span>
-          <textarea
-            id="cv"
-            maxlength="10000"
-            spellcheck="false"
-            placeholder="Pegá tu CV en texto plano.&#10;&#10;Ejemplo:&#10;Juan Pérez — Desarrollador Backend&#10;3 años en Node.js y AWS..."
-          ></textarea>
-          <div class="file-row">
-            <label class="file-btn">
+        <div class="card" id="cvCard">
+          <div class="card-head">
+            <span class="step" aria-hidden="true">01</span>
+            <label class="card-title" for="cv">Tu CV</label>
+            <button id="pasteCv" class="link-btn" type="button">Pegar</button>
+          </div>
+
+          <div class="dropzone" id="dropzone">
+            <textarea
+              id="cv"
+              maxlength="10000"
+              spellcheck="false"
+              placeholder="Pegá tu CV en texto plano.&#10;&#10;Ejemplo:&#10;Juan Pérez — Desarrollador Backend&#10;3 años en Node.js y AWS..."
+            ></textarea>
+            <div class="drop-overlay" aria-hidden="true">
+              <span>Soltá el PDF acá</span>
+            </div>
+          </div>
+
+          <div class="card-foot">
+            <label class="link-btn">
               <input id="cvFile" type="file" accept="application/pdf" hidden />
               Subir PDF
             </label>
+            <span class="file-hint" id="fileHint">o arrastralo</span>
             <span id="fileInfo" class="file-info" hidden>
               <span id="fileName"></span>
               <button id="fileRemove" class="file-remove" type="button" aria-label="Quitar PDF">×</button>
@@ -45,45 +99,83 @@
           </div>
         </div>
 
-        <label class="card">
-          <span class="card-title">La oferta</span>
-          <textarea
-            id="job"
-            maxlength="6000"
-            spellcheck="false"
-            placeholder="Pegá la descripción del puesto.&#10;&#10;Ejemplo:&#10;Buscamos Backend Developer con experiencia en Node.js, AWS, Terraform y Kubernetes..."
-          ></textarea>
-          <span class="counter"><b id="jobCount">0</b> / 6.000</span>
-        </label>
+        <div class="card" id="jobCard">
+          <div class="card-head">
+            <span class="step" aria-hidden="true">02</span>
+            <label class="card-title" for="job">La oferta</label>
+            <button id="pasteJob" class="link-btn" type="button">Pegar</button>
+          </div>
+
+          <div class="dropzone">
+            <textarea
+              id="job"
+              maxlength="6000"
+              spellcheck="false"
+              placeholder="Pegá la descripción del puesto.&#10;&#10;Ejemplo:&#10;Buscamos Backend Developer con experiencia en Node.js, AWS, Terraform y Kubernetes..."
+            ></textarea>
+          </div>
+
+          <div class="card-foot">
+            <button id="sample" class="link-btn" type="button">Cargar un ejemplo</button>
+            <span class="counter"><b id="jobCount">0</b> / 6.000</span>
+          </div>
+        </div>
       </section>
 
       <div class="actions">
-        <button id="run" class="primary" type="button">Adaptar mi CV</button>
-        <span class="hint">Una consulta cuesta ~$0,004 · no guardamos tu CV</span>
+        <button id="run" class="primary" type="button" disabled>
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="runLabel">Adaptar mi CV</span>
+        </button>
+        <span class="hint" id="runHint" aria-live="polite">Completá el CV y la oferta para empezar</span>
+        <span class="kbd-hint" aria-hidden="true"><kbd>Ctrl</kbd> <kbd>Enter</kbd></span>
+      </div>
+
+      <div id="progress" class="progress" hidden aria-live="polite" aria-atomic="true">
+        <div class="progress-track"><span></span></div>
+        <span id="progressText">Analizando…</span>
       </div>
 
       <p id="error" class="error" role="alert" hidden></p>
 
       <section id="result" class="result" hidden aria-live="polite">
         <div class="score-card">
-          <div class="score-row">
-            <span class="card-title">Match con la oferta</span>
-            <span class="score"><b id="scoreValue">0</b><span class="muted">/100</span></span>
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="ring-bg" cx="60" cy="60" r="52" />
+              <circle class="ring-fg" id="scoreRing" cx="60" cy="60" r="52" />
+            </svg>
+            <div class="ring-text">
+              <b id="scoreValue">0</b>
+              <span>/ 100</span>
+            </div>
           </div>
-          <div class="bar"><div id="scoreBar"></div></div>
-          <div class="chips" id="missing"></div>
+
+          <div class="score-body">
+            <div class="score-head">
+              <h2 class="card-title">Match con la oferta</h2>
+              <span id="scoreLevel" class="level">—</span>
+            </div>
+            <p class="score-note" id="scoreNote"></p>
+            <div class="chips" id="missing"></div>
+            <div class="meta" id="meta"></div>
+          </div>
         </div>
 
-        <div class="tabs">
-          <button class="tab active" type="button" data-tab="cv">CV adaptado</button>
-          <button class="tab" type="button" data-tab="changes">Cambios</button>
-          <span class="spacer"></span>
-          <button id="copy" class="ghost" type="button">Copiar</button>
-          <button id="download" class="ghost" type="button">.txt</button>
+        <div class="result-bar">
+          <div class="tabs" role="tablist" aria-label="Vista del resultado">
+            <button class="tab active" type="button" role="tab" id="tab-cv" aria-selected="true" aria-controls="cvOut" data-tab="cv">CV adaptado</button>
+            <button class="tab" type="button" role="tab" id="tab-changes" aria-selected="false" aria-controls="changesOut" tabindex="-1" data-tab="changes">Cambios</button>
+          </div>
+          <div class="bar-actions">
+            <button id="copy" class="ghost" type="button">Copiar</button>
+            <button id="downloadMd" class="ghost" type="button">.md</button>
+            <button id="download" class="ghost" type="button">.txt</button>
+          </div>
         </div>
 
-        <pre id="cvOut" class="panel"></pre>
-        <ul id="changesOut" class="panel list" hidden></ul>
+        <pre id="cvOut" class="panel" role="tabpanel" aria-labelledby="tab-cv" tabindex="0"></pre>
+        <ol id="changesOut" class="panel list" role="tabpanel" aria-labelledby="tab-changes" tabindex="0" hidden></ol>
 
         <div class="tip">
           <div class="tip-head">
@@ -96,8 +188,8 @@
 
       <section class="stats" aria-label="Costos reales del sistema">
         <div class="stats-head">
-          <span class="card-title">Costo real del sistema</span>
-          <button id="refreshStats" class="ghost small" type="button">Actualizar</button>
+          <h2 class="card-title">Costo real del sistema</h2>
+          <button id="refreshStats" class="link-btn" type="button">Actualizar</button>
         </div>
         <div class="stats-grid">
           <div class="stat">
@@ -112,7 +204,7 @@
             <span class="stat-label">Promedio por consulta</span>
             <b id="statAvg">—</b>
           </div>
-          <div class="stat highlight">
+          <div class="stat">
             <span class="stat-label">Proyección mensual</span>
             <b id="statProjected">—</b>
             <span class="stat-sub" id="statProjectedSub"></span>
@@ -122,10 +214,23 @@
           Costos reales de Bedrock leídos de CloudWatch (últimos 30 días).
         </p>
       </section>
+
+      <section class="privacy" aria-label="Privacidad">
+        <label class="switch">
+          <input id="remember" type="checkbox" />
+          <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+          <span class="switch-text">
+            <b>Recordar en este dispositivo</b>
+            <span>Guarda el CV y la oferta en el almacenamiento local de este navegador. Se borran al desactivarlo.</span>
+          </span>
+        </label>
+      </section>
     </main>
 
     <footer>
       <span>S3 · API Gateway · Lambda · Amazon Bedrock · Terraform</span>
+      <span class="sep" aria-hidden="true">·</span>
+      <span id="connection">en línea</span>
     </footer>
 
     <script src="config.js"></script>
