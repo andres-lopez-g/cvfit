@@ -1,0 +1,83 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-cvfit
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/
+      - run: node evals/run.mjs --mock
+
+  deploy:
+    needs: test
+    # Se salta (sin fallar) hasta configurar TF_STATE_BUCKET en Settings > Variables.
+    if: ${{ vars.TF_STATE_BUCKET != '' }}
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      TF_VAR_region: ${{ vars.AWS_REGION || 'us-east-1' }}
+      TF_VAR_alert_email: ${{ vars.CVFIT_ALERT_EMAIL }}
+      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      TF_LOCK_TABLE: ${{ vars.TF_LOCK_TABLE }}
+      TF_STATE_KEY: ${{ vars.TF_STATE_KEY || 'cvfit/dev/terraform.tfstate' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: cvfit-deploy
+
+      - name: Configure S3 backend
+        working-directory: infra/envs/dev
+        run: |
+          if [ -z "${TF_STATE_BUCKET}" ] || [ -z "${TF_LOCK_TABLE}" ]; then
+            echo "Faltan variables TF_STATE_BUCKET / TF_LOCK_TABLE (Settings > Secrets and variables > Actions > Variables)." >&2
+            exit 1
+          fi
+          cat > backend.tf <<EOF
+          terraform {
+            backend "s3" {
+              bucket         = "${TF_STATE_BUCKET}"
+              key            = "${TF_STATE_KEY}"
+              region         = "${AWS_REGION}"
+              dynamodb_table = "${TF_LOCK_TABLE}"
+              encrypt        = true
+            }
+          }
+          EOF
+
+      - name: Terraform init / plan / apply
+        working-directory: infra/envs/dev
+        run: |
+          terraform init -input=false -no-color
+          terraform plan -input=false -no-color -out=tfplan
+          terraform apply -input=false -no-color -auto-approve tfplan
+
+      - name: Invalidate CloudFront cache
+        working-directory: infra/envs/dev
+        run: |
+          DIST_ID=$(terraform output -raw cloudfront_distribution_id)
+          aws cloudfront create-invalidation --distribution-id "${DIST_ID}" --paths "/*" >/dev/null

@@ -41,6 +41,7 @@ module "site" {
 
   bucket_name = "${local.name_prefix}-web-${local.account_id}"
   web_dir     = local.web_dir
+  price_class = var.site_price_class
   tags        = local.tags
 }
 
@@ -94,8 +95,24 @@ module "api" {
 # ---------------------------------------------------------------------------
 
 resource "aws_s3_object" "config" {
-  bucket       = module.site.bucket_name
-  key          = "config.js"
-  content      = "window.CVFitConfig = { apiUrl: \"${module.api.adapt_url}\", statsUrl: \"${module.api.stats_url}\" };\n"
-  content_type = "application/javascript; charset=utf-8"
+  bucket        = module.site.bucket_name
+  key           = "config.js"
+  content       = "window.CVFitConfig = { apiUrl: \"${module.api.adapt_url}\", statsUrl: \"${module.api.stats_url}\" };\n"
+  content_type  = "application/javascript; charset=utf-8"
+  cache_control = "no-store"
+}
+
+# ---------------------------------------------------------------------------
+# 5. Observabilidad y control de costo (SNS, alarmas CloudWatch, AWS Budget)
+# ---------------------------------------------------------------------------
+
+module "observability" {
+  source = "../../modules/observability"
+
+  name_prefix        = local.name_prefix
+  function_name      = module.fn.function_name
+  api_id             = module.api.api_id
+  alert_email        = var.alert_email
+  monthly_budget_usd = var.monthly_budget_usd
+  tags               = local.tags
 }

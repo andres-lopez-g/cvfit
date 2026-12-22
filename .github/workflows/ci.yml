@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  syntax:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,4 +19,30 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check lambda/index.js
+          node --check lambda/core.js
           node --check web/app.js
+      - name: Unit tests (node:test)
+        run: node --test tests/
+      - name: Eval harness (offline mock)
+        run: node evals/run.mjs --mock
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+      - name: Terraform fmt
+        run: terraform fmt -check -recursive
+      - name: Terraform validate (dev)
+        run: |
+          cd infra/envs/dev
+          terraform init -backend=false -input=false -no-color
+          terraform validate -no-color
+      - name: Terraform validate (bootstrap)
+        run: |
+          cd infra/bootstrap
+          terraform init -backend=false -input=false -no-color
+          terraform validate -no-color

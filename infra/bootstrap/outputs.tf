@@ -18,3 +18,8 @@ output "backend_hcl" {
     encrypt        = true
   EOT
 }
+
+output "github_actions_role_arn" {
+  description = "ARN del rol que GitHub Actions asume por OIDC (guardar como secret AWS_DEPLOY_ROLE_ARN)."
+  value       = aws_iam_role.github_deploy.arn
+}

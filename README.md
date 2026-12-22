@@ -1,5 +1,8 @@
 # CVFit
 
+[![CI](https://github.com/andres-lopez-g/cvfit/actions/workflows/ci.yml/badge.svg)](https://github.com/andres-lopez-g/cvfit/actions/workflows/ci.yml)
+[![Deploy](https://github.com/andres-lopez-g/cvfit/actions/workflows/deploy.yml/badge.svg)](https://github.com/andres-lopez-g/cvfit/actions/workflows/deploy.yml)
+
 Pegás tu CV y la oferta de trabajo, y la app te devuelve:
 
 | Salida | Qué es |
@@ -29,9 +32,9 @@ están en el CV; lo que falta va a `missing_keywords`.
 
 ```
 Navegador
-  │  HTTPS
+  │  HTTPS (TLS 1.2+)
   ▼
-S3 (sitio estático: index.html, styles.css, app.js, config.js)
+CloudFront (CDN + HTTPS)  ──OAC──►  S3 privado (index.html, styles.css, app.js, config.js)
   │
   ├─ POST /adapt  { cv, job } ──┐
   └─ GET  /stats  (costos) ─────┤
@@ -43,8 +46,10 @@ S3 (sitio estático: index.html, styles.css, app.js, config.js)
                        │                      │
                    Converse           GetMetricStatistics
                        ▼                      ▼
-            Bedrock (Nova Pro)      CloudWatch (métrica CostUsd)
+            Bedrock (Nova Pro)      CloudWatch (métrica CostUsd + alarmas)
 ```
+
+Además: **SNS + AWS Budgets** (avisos al 80 % / 100 % del presupuesto mensual) y alarmas de errores/throttles de Lambda y 5xx de API Gateway.
 
 | Endpoint | Qué hace | Gasta tokens |
 |---|---|---|
@@ -72,12 +77,16 @@ Sin base de datos: el CV es un dato sensible y no se persiste ni se loguea.
 
 ```
 cvfit/
-  infra/bootstrap/       backend remoto opcional (S3 + locks DynamoDB)
-  infra/modules/site/    bucket S3 + website + bucket policy de lectura
+  infra/bootstrap/       backend remoto + rol OIDC de GitHub Actions
+  infra/modules/site/    bucket S3 privado + CloudFront (OAC, HTTPS y headers de seguridad)
   infra/modules/fn/      Lambda + rol IAM (bedrock:InvokeModel sobre UN modelo)
   infra/modules/api/     HTTP API + rutas + CORS + throttling
+  infra/modules/observability/  SNS + alarmas CloudWatch + AWS Budget
   infra/envs/dev/        root module
-  lambda/index.js        codigo de la funcion (CommonJS, sin dependencias)
+  lambda/index.js        handler de la funcion (CommonJS, sin dependencias)
+  lambda/core.js         logica pura testeable (parseo, normalizacion, guardarrail)
+  tests/                 tests unitarios y del handler con `node --test`
+  evals/                 casos + harness de evaluacion (--mock offline o API real)
   web/                   frontend estatico, sin build
   docs/BEDROCK.md        guia de Bedrock: model access, errores, cuotas, costos
 ```
@@ -88,9 +97,9 @@ cvfit/
 
 | Componente | Dónde vive | Qué hace | Con quién habla |
 |---|---|---|---|
-| **S3 (sitio)** | `modules/site` | Guarda y sirve `index.html`, `styles.css`, `app.js`. No ejecuta código ni tiene lógica. | Navegador (GET por HTTP) |
+| **CloudFront + S3 (sitio)** | `modules/site` | Sirve `index.html`, `styles.css` y `app.js` por HTTPS. El bucket es privado: solo CloudFront lo lee vía Origin Access Control, con TLS 1.2+ y cabeceras de seguridad. | Navegador (HTTPS) |
 | **`config.js`** | `envs/dev` | Archivo generado por Terraform con las URLs reales de la API. Es el único puente entre frontend y backend. | Navegador |
-| **Navegador (`app.js`)** | `web/` | UI, contadores, validación de tamaño, base64 del PDF, `fetch`, render del resultado. | S3 (se carga) · API Gateway (consulta) |
+| **Navegador (`app.js`)** | `web/` | UI, contadores, validación de tamaño, base64 del PDF, `fetch`, render del resultado. | CloudFront (se carga) · API Gateway (consulta) |
 | **API Gateway** | `modules/api` | Recibe HTTP, aplica CORS y throttling (3 req/s), enruta a la Lambda. No sabe nada del CV. | Navegador (entrada) · Lambda (invocación) |
 | **Lambda** | `modules/fn` | Valida la entrada, arma el prompt, llama a Bedrock, normaliza la salida, aplica el guardarraíl y publica el costo. | Bedrock · CloudWatch |
 | **Bedrock / Nova Pro** | Servicio AWS | Lee el CV (texto o PDF) y la oferta, y devuelve el JSON con las cinco salidas. | Solo la Lambda |
@@ -149,10 +158,11 @@ La Lambda suma el costo (`Sum`) y las consultas (`SampleCount`) de los últimos 
 
 ```
 terraform apply
-  1. module.site   → bucket + subida de web/
+  1. module.site   → bucket privado + CloudFront + subida de web/
   2. module.fn     → zip de lambda/ + rol IAM + log group
-  3. module.api    → usa el invoke_arn de fn y el origin de site
+  3. module.api    → usa el invoke_arn de fn y el origin HTTPS de site
   4. aws_s3_object.config → sube config.js con la URL de la API
+  5. module.observability → SNS + alarmas CloudWatch + AWS Budget
 ```
 
 ### Por qué `config.js` se sube al final
@@ -176,8 +186,8 @@ aws_s3_object.config ◄──────────────── module.
 
 | Falla | Síntoma | Componente responsable |
 |---|---|---|
-| Bucket mal configurado | 403 o `AccessDenied` al abrir la URL | `modules/site` |
-| `config.js` desactualizado | El botón falla con "falta config.js" o llama a una URL vieja | `aws_s3_object.config` |
+| Bucket mal configurado | 403 o `AccessDenied` al abrir la URL | `modules/site` (bucket policy / OAC) |
+| `config.js` desactualizado | El botón falla con "falta config.js" o llama a una URL vieja | `aws_s3_object.config` o caché de CloudFront (crear invalidación) |
 | CORS mal configurado | El navegador bloquea el `fetch`, la API responde bien por `curl` | `modules/api` (allow_origins) |
 | Throttling | `429` en ráfaga | `modules/api` (rate/burst) |
 | Modelo no habilitado | `502` "el modelo no está habilitado" | Cuenta AWS (Model access) |
@@ -189,7 +199,8 @@ aws_s3_object.config ◄──────────────── module.
 
 - Terraform >= 1.10
 - AWS CLI v2 autenticado (`aws login --profile ajlg`)
-- Permisos para crear S3, Lambda, API Gateway, IAM y CloudWatch Logs
+- Permisos para crear S3, CloudFront, Lambda, API Gateway, IAM, CloudWatch Logs, SNS y Budgets
+- Node.js 22+ solo si querés correr tests/evals en local
 
 ## Paso 0 — Habilitar el modelo en Bedrock
 
@@ -244,12 +255,19 @@ Sin esto, Terraform usa estado local. Para el backend en S3:
 ```powershell
 cd ../../bootstrap
 terraform init
-terraform apply          # crea bucket + tabla de locks
+terraform apply          # crea bucket + tabla de locks + rol OIDC de GitHub Actions
 terraform output -raw backend_hcl > ..\envs\dev\backend.hcl
+terraform output -raw github_actions_role_arn   # guardar como secret AWS_DEPLOY_ROLE_ARN
 cd ../envs/dev
 Copy-Item backend.tf.example backend.tf
 terraform init -backend-config=backend.hcl
 ```
+
+El mismo `terraform apply` del bootstrap crea el provider OIDC de GitHub y el rol
+`cvfit-github-deploy`, que solo confía en pushes a `main` de `andres-lopez-g/cvfit`
+y tiene permisos acotados a recursos `cvfit-*` (ver `infra/bootstrap/github_oidc.tf`).
+Si la cuenta ya tiene el provider OIDC de GitHub, aplicar con
+`-var create_github_oidc_provider=false -var github_oidc_provider_arn=<arn>`.
 
 ## Paso 3 — Desplegar
 
@@ -263,11 +281,21 @@ terraform apply
 Al final:
 
 ```
-site_url  = "http://cvfit-dev-web-123456789012.s3-website-us-east-1.amazonaws.com/index.html"
+site_url  = "https://d111111abcdef8.cloudfront.net/"
 adapt_url = "https://abc123.execute-api.us-east-1.amazonaws.com/adapt"
+cloudfront_distribution_id = "E1234567890ABC"
 ```
 
-Abrí `site_url` en el navegador. `config.js` se genera con la URL real de la API.
+Abrí `site_url` en el navegador (HTTPS). `config.js` se genera con la URL real de
+la API. Si cambiás archivos de `web/` y ya existía un deploy, Terraform actualiza
+los objetos en S3 pero CloudFront puede servir la versión anterior: invalidá la
+caché con:
+
+```bash
+aws cloudfront create-invalidation --distribution-id <id> --paths "/*"
+```
+
+El workflow de deploy hace esa invalidación automáticamente.
 
 ## Probar la API sin el frontend
 
@@ -283,6 +311,65 @@ $body = @{
 
 Invoke-RestMethod -Method Post -Uri $adapt -ContentType "application/json" -Body $body
 ```
+
+## Tests y evals
+
+Sin dependencias externas (Node 22+ trae `node:test` y `fetch`):
+
+```bash
+# 14 tests unitarios + handler (con AWS SDK stubbeado)
+node --test tests/
+
+# Eval offline: valida esquema, guardarraíl y reparación sin gastar tokens
+node evals/run.mjs --mock
+
+# Eval real contra la API desplegada (6 casos, ≈ $0,02 en total con Nova Pro)
+EVAL_API_URL="$(terraform output -raw adapt_url | sed 's#/adapt$##')" \
+  node evals/run.mjs --json evals/report.json
+```
+
+Los tests cubren validación de entrada, PDF, costo, errores de Bedrock, el
+guardarraíl anti-invención y que los logs no incluyan el CV. El harness de
+`evals/` reporta por caso: esquema válido, fabricaciones detectadas, recall de
+`missing_keywords` esperados, latencia (p50/p95) y costo. El umbral de recall se
+ajusta con `--min-recall` (default 0.75).
+
+## CI/CD con GitHub Actions y OIDC
+
+- **`ci.yml`** (push/PR): `node --test tests/`, `evals/run.mjs --mock`,
+  `terraform fmt -check -recursive` y `terraform validate` de `dev` y `bootstrap`.
+- **`deploy.yml`** (push a `main` o manual): asume el rol `cvfit-github-deploy`
+  por **OIDC** (sin llaves de AWS de larga vida), corre `terraform init/plan/apply`
+  contra el state remoto e invalida CloudFront.
+
+Configuración única en GitHub (Settings → Secrets and variables → Actions):
+
+| Tipo | Nombre | Valor |
+|---|---|---|
+| Secret | `AWS_DEPLOY_ROLE_ARN` | `terraform output -raw github_actions_role_arn` de `infra/bootstrap` |
+| Variable | `TF_STATE_BUCKET` | `terraform output -raw state_bucket` de `infra/bootstrap` |
+| Variable | `TF_LOCK_TABLE` | `terraform output -raw lock_table` de `infra/bootstrap` |
+| Variable | `TF_STATE_KEY` (opcional) | default `cvfit/dev/terraform.tfstate` |
+| Variable | `AWS_REGION` (opcional) | default `us-east-1` |
+| Variable | `CVFIT_ALERT_EMAIL` (opcional) | email para alertas |
+
+Mientras `TF_STATE_BUCKET` no esté configurado, el job `deploy` se omite (no falla)
+y solo corre CI.
+
+## Alertas y presupuesto
+
+`modules/observability` crea un topic SNS `${project}-${environment}-alerts`,
+suscripción por email opcional, alarmas de **errores y throttles** de Lambda y
+**5xx** de API Gateway, y un **AWS Budget mensual** (a nivel de cuenta) con avisos
+al 80 % (actual) y 100 % (proyectado). Se configura en `terraform.tfvars`:
+
+```hcl
+alert_email        = "tu@email.com"
+monthly_budget_usd = 10
+```
+
+Sin `alert_email`, las alertas quedan publicadas en SNS pero no hay suscriptor
+(útil si preferís engancharlas después a Slack/PagerDuty).
 
 ## Logs
 

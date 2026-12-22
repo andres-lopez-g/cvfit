@@ -21,6 +21,16 @@
 
 const { BedrockRuntimeClient, ConverseCommand } = require("@aws-sdk/client-bedrock-runtime");
 const { CloudWatchClient, GetMetricStatisticsCommand } = require("@aws-sdk/client-cloudwatch");
+const {
+  round,
+  json,
+  parseBody,
+  extractJson,
+  normalize,
+  findFabrications,
+  buildUserPrompt,
+  textOf,
+} = require("./core");
 
 const bedrock = new BedrockRuntimeClient({});
 const cloudwatch = new CloudWatchClient({});
@@ -36,8 +46,6 @@ const MAX_PDF_BYTES = Number(process.env.MAX_PDF_BYTES || 3670016);
 const MAX_OUTPUT_TOKENS = Number(process.env.MAX_OUTPUT_TOKENS || 2200);
 const PRICE_IN = Number(process.env.PRICE_INPUT_PER_MILLION || 0.8);
 const PRICE_OUT = Number(process.env.PRICE_OUTPUT_PER_MILLION || 3.2);
-
-const MAX_TIP_CHARS = 200;
 
 const SYSTEM_PROMPT = `Sos un asistente experto en reclutamiento tecnico y redaccion de CV.
 
@@ -86,120 +94,6 @@ ESQUEMA EXACTO
 "interview_tip" se recorta a 200 caracteres en el sistema: si te pasas, se
 pierde el final. Se concreto y util.`;
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-const round = (value, decimals) => {
-  const factor = 10 ** decimals;
-  return Math.round(value * factor) / factor;
-};
-
-const json = (statusCode, body) => ({
-  statusCode,
-  headers: { "content-type": "application/json; charset=utf-8" },
-  body: JSON.stringify(body),
-});
-
-function parseBody(event) {
-  const raw = event.isBase64Encoded
-    ? Buffer.from(event.body || "", "base64").toString("utf8")
-    : event.body || "{}";
-
-  return JSON.parse(raw);
-}
-
-/** Saca el JSON de la respuesta aunque venga con ```json o texto alrededor. */
-function extractJson(text) {
-  const clean = String(text || "")
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/```\s*$/, "")
-    .trim();
-
-  const start = clean.indexOf("{");
-  const end = clean.lastIndexOf("}");
-  if (start === -1 || end === -1 || end <= start) {
-    throw new Error("NO_JSON_IN_RESPONSE");
-  }
-
-  return JSON.parse(clean.slice(start, end + 1));
-}
-
-/** Recorta el tip a 200 caracteres sin cortar una palabra al medio. */
-function clampTip(value) {
-  const text = String(value || "")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (text.length <= MAX_TIP_CHARS) return text;
-
-  const cut = text.slice(0, MAX_TIP_CHARS - 1);
-  const lastSpace = cut.lastIndexOf(" ");
-  return `${lastSpace > 120 ? cut.slice(0, lastSpace) : cut}…`;
-}
-
-function toStringList(value, max) {
-  if (!Array.isArray(value)) return [];
-  return value
-    .filter((item) => typeof item === "string" && item.trim().length > 0)
-    .map((item) => item.trim().slice(0, 300))
-    .slice(0, max);
-}
-
-function normalize(raw) {
-  const score = Number(raw.match_score);
-  const cv = typeof raw.cv_adapted === "string" ? raw.cv_adapted.trim() : "";
-
-  if (!cv) throw new Error("EMPTY_CV");
-
-  return {
-    match_score: Number.isFinite(score) ? Math.max(0, Math.min(100, Math.round(score))) : 0,
-    cv_adapted: cv,
-    changes: toStringList(raw.changes, 5),
-    missing_keywords: toStringList(raw.missing_keywords, 8),
-    interview_tip: clampTip(raw.interview_tip),
-  };
-}
-
-function normalizeText(value) {
-  return String(value || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
-/**
- * Guardarrail anti-invencion: palabras que el modelo marco como faltantes y
- * que, sin embargo, aparecen en el CV adaptado pero no en el CV original.
- */
-function findFabrications(cv, adapted, missing) {
-  const cvText = normalizeText(cv);
-  const adaptedText = normalizeText(adapted);
-
-  return (missing || []).filter((keyword) => {
-    const needle = normalizeText(keyword).trim();
-    return needle.length >= 3 && adaptedText.includes(needle) && !cvText.includes(needle);
-  });
-}
-
-function buildUserPrompt(cv, job, isPdf) {
-  const cvBlock = isPdf
-    ? "CV DEL CANDIDATO: es el documento PDF adjunto."
-    : ["CV DEL CANDIDATO:", "<<<CV", cv, "CV>>>"].join("\n");
-
-  return [
-    "OFERTA DE TRABAJO:",
-    "<<<OFERTA",
-    job,
-    "OFERTA>>>",
-    "",
-    cvBlock,
-    "",
-    "Devolve el objeto JSON con el esquema indicado.",
-  ].join("\n");
-}
-
 function askModel(messages) {
   return bedrock.send(
     new ConverseCommand({
@@ -238,12 +132,6 @@ function bedrockError(err) {
   }
 
   return json(502, { error: "El modelo no respondio. Intenta de nuevo." });
-}
-
-function textOf(response) {
-  return (response.output?.message?.content || [])
-    .map((block) => block.text || "")
-    .join("");
 }
 
 // ---------------------------------------------------------------------------

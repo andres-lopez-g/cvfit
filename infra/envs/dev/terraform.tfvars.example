@@ -17,3 +17,10 @@ owner       = "equipo-cvfit"
 # max_job_chars  = 6000
 # throttle_rate  = 3
 # throttle_burst = 6
+
+# Alertas y presupuesto mensual (a nivel de cuenta)
+# alert_email        = "tu@email.com"
+# monthly_budget_usd = 10
+
+# CDN y bucket privado
+# site_price_class = "PriceClass_100"

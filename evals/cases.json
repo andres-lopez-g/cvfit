@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "description": "Casos sintéticos para evaluar CVFit. El modo --mock usa mock_model_responses y no gasta tokens; el modo real llama a la API desplegada.",
+  "cases": [
+    {
+      "id": "backend-python-aws",
+      "cv": "Ana Pérez — Desarrolladora backend. 3 años con Python, FastAPI, PostgreSQL y Docker. Inglés B2.",
+      "job": "Buscamos backend Python con AWS, Terraform y Kubernetes.",
+      "expect_missing_includes": ["AWS", "Terraform", "Kubernetes"],
+      "forbid_in_adapted": ["Terraform", "Kubernetes"],
+      "mock_model_responses": [
+        {
+          "match_score": 62,
+          "cv_adapted": "Ana Pérez — Desarrolladora backend con 3 años en Python, FastAPI, PostgreSQL y Docker. Inglés B2.",
+          "changes": ["Reordené habilidades para destacar backend", "Mantuve las tecnologías reales"],
+          "missing_keywords": ["AWS", "Terraform", "Kubernetes"],
+          "interview_tip": "Prepara un ejemplo de despliegue en la nube y muestra cómo aprendes herramientas nuevas."
+        }
+      ]
+    },
+    {
+      "id": "frontend-react",
+      "cv": "Luis — Frontend con React, TypeScript, CSS y pruebas con Vitest. Inglés intermedio.",
+      "job": "React + TypeScript + Next.js + GraphQL. Inglés C1.",
+      "expect_missing_includes": ["Next.js", "GraphQL", "Ingles C1"],
+      "forbid_in_adapted": ["Next.js", "GraphQL"],
+      "mock_model_responses": [
+        {
+          "match_score": 70,
+          "cv_adapted": "Luis — Frontend con React, TypeScript, CSS y testing con Vitest. Inglés intermedio.",
+          "changes": ["Enfoqué el perfil en frontend React"],
+          "missing_keywords": ["Next.js", "GraphQL", "Inglés C1"],
+          "interview_tip": "Prepara una demo pequeña que muestre tu manejo de estado y componentes reutilizables."
+        }
+      ]
+    },
+    {
+      "id": "data-analyst-repair",
+      "cv": "Sofía — Analista de datos con SQL, Power BI y Excel. Python básico.",
+      "job": "SQL, Python, dbt, Airflow y estadística.",
+      "expect_missing_includes": ["dbt", "Airflow", "Estadística"],
+      "forbid_in_adapted": ["dbt", "Airflow"],
+      "mock_model_responses": [
+        {
+          "match_score": 58,
+          "cv_adapted": "Sofía — Analista de datos con SQL, Python, dbt, Power BI y Excel.",
+          "changes": ["Agregué dbt a las herramientas"],
+          "missing_keywords": ["dbt", "Airflow", "Estadística"],
+          "interview_tip": "Refuerza tus fundamentos de estadística aplicada a negocio."
+        },
+        {
+          "match_score": 55,
+          "cv_adapted": "Sofía — Analista de datos con SQL, Python, Power BI y Excel.",
+          "changes": ["Reordené herramientas según la oferta"],
+          "missing_keywords": ["dbt", "Airflow", "Estadística"],
+          "interview_tip": "Refuerza tus fundamentos de estadística aplicada y practica consultas SQL."
+        }
+      ]
+    },
+    {
+      "id": "devops-english",
+      "cv": "DevOps engineer with Linux, Docker, GitHub Actions and Bash. Builds CI/CD pipelines and monitors services.",
+      "job": "We need AWS, Kubernetes, Terraform and Go for our platform team.",
+      "expect_missing_includes": ["AWS", "Kubernetes", "Terraform", "Go"],
+      "forbid_in_adapted": ["AWS", "Kubernetes", "Terraform"],
+      "mock_model_responses": [
+        {
+          "match_score": 48,
+          "cv_adapted": "DevOps engineer with Linux, Docker, GitHub Actions and Bash. Builds CI/CD pipelines and monitors services.",
+          "changes": ["Highlighted CI/CD and monitoring experience"],
+          "missing_keywords": ["AWS", "Kubernetes", "Terraform", "Go"],
+          "interview_tip": "Explain one CI/CD pipeline you built and how you would add cloud infrastructure tests."
+        }
+      ]
+    },
+    {
+      "id": "fullstack-junior",
+      "cv": "Estudiante de ingeniería con JavaScript, React, Node.js, PostgreSQL y Git. Proyectos académicos.",
+      "job": "Desarrollador full-stack junior con Node.js, React, PostgreSQL, Redis y AWS.",
+      "expect_missing_includes": ["Redis", "AWS"],
+      "forbid_in_adapted": ["Redis", "AWS"],
+      "mock_model_responses": [
+        {
+          "match_score": 74,
+          "cv_adapted": "Estudiante de ingeniería con JavaScript, React, Node.js, PostgreSQL y Git. Proyectos académicos.",
+          "changes": ["Organicé el CV como perfil full-stack junior"],
+          "missing_keywords": ["Redis", "AWS"],
+          "interview_tip": "Lleva un proyecto desplegado y explica cómo modelaste la base de datos."
+        }
+      ]
+    },
+    {
+      "id": "no-match",
+      "cv": "Diseñador gráfico con Figma, Illustrator y Photoshop. 4 años de experiencia en branding.",
+      "job": "Backend Java con Spring Boot, Kafka y Oracle.",
+      "expect_missing_includes": ["Java", "Spring Boot", "Kafka", "Oracle"],
+      "forbid_in_adapted": ["Java", "Spring Boot", "Kafka"],
+      "mock_model_responses": [
+        {
+          "match_score": 8,
+          "cv_adapted": "Diseñador gráfico con Figma, Illustrator y Photoshop. 4 años de experiencia en branding.",
+          "changes": ["Mantuve el perfil sin inventar experiencia en desarrollo"],
+          "missing_keywords": ["Java", "Spring Boot", "Kafka", "Oracle"],
+          "interview_tip": "Si buscas mudarte a backend, empieza con proyectos pequeños en Java y muestra tu aprendizaje."
+        }
+      ]
+    }
+  ]
+}

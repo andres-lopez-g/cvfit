@@ -34,8 +34,23 @@ output "model_id" {
 }
 
 output "bucket_name" {
-  description = "Bucket del sitio."
+  description = "Bucket privado del sitio."
   value       = module.site.bucket_name
+}
+
+output "cloudfront_distribution_id" {
+  description = "ID de la distribucion CloudFront (para invalidar cache)."
+  value       = module.site.distribution_id
+}
+
+output "alerts_topic_arn" {
+  description = "ARN del topic SNS de alertas."
+  value       = module.observability.sns_topic_arn
+}
+
+output "budget_name" {
+  description = "Nombre del AWS Budget mensual."
+  value       = module.observability.budget_name
 }
 
 output "estimated_cost_per_request_usd" {

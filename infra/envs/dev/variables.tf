@@ -108,3 +108,35 @@ variable "cors_allow_all" {
   type        = bool
   default     = false
 }
+
+# --- Frontend / CDN --------------------------------------------------------
+
+variable "site_price_class" {
+  description = "Price class de CloudFront (PriceClass_100 es la mas barata)."
+  type        = string
+  default     = "PriceClass_100"
+
+  validation {
+    condition     = contains(["PriceClass_100", "PriceClass_200", "PriceClass_All"], var.site_price_class)
+    error_message = "site_price_class debe ser PriceClass_100, PriceClass_200 o PriceClass_All."
+  }
+}
+
+# --- Alertas y presupuesto -------------------------------------------------
+
+variable "alert_email" {
+  description = "Email que recibe alertas de CloudWatch/Budgets (opcional)."
+  type        = string
+  default     = ""
+}
+
+variable "monthly_budget_usd" {
+  description = "Presupuesto mensual de alerta en USD (a nivel de cuenta)."
+  type        = number
+  default     = 10
+
+  validation {
+    condition     = var.monthly_budget_usd > 0
+    error_message = "monthly_budget_usd debe ser mayor a 0."
+  }
+}
