@@ -22,7 +22,7 @@ jobs:
           node --check lambda/core.js
           node --check web/app.js
       - name: Unit tests (node:test)
-        run: node --test tests/
+        run: node --test tests/*.test.js
       - name: Eval harness (offline mock)
         run: node evals/run.mjs --mock
 

@@ -318,7 +318,7 @@ Sin dependencias externas (Node 22+ trae `node:test` y `fetch`):
 
 ```bash
 # 14 tests unitarios + handler (con AWS SDK stubbeado)
-node --test tests/
+node --test tests/*.test.js
 
 # Eval offline: valida esquema, guardarraíl y reparación sin gastar tokens
 node evals/run.mjs --mock
@@ -336,7 +336,7 @@ ajusta con `--min-recall` (default 0.75).
 
 ## CI/CD con GitHub Actions y OIDC
 
-- **`ci.yml`** (push/PR): `node --test tests/`, `evals/run.mjs --mock`,
+- **`ci.yml`** (push/PR): `node --test tests/*.test.js`, `evals/run.mjs --mock`,
   `terraform fmt -check -recursive` y `terraform validate` de `dev` y `bootstrap`.
 - **`deploy.yml`** (push a `main` o manual): asume el rol `cvfit-github-deploy`
   por **OIDC** (sin llaves de AWS de larga vida), corre `terraform init/plan/apply`
